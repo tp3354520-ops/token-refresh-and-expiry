@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Token Refresh Example</title>
+</head>
+<body>
+    <h2>Login Example</h2>
+    <div id="login-form">
+        <input type="text" id="username" placeholder="Username">
+        <input type="password" id="password" placeholder="Password">
+        <button id="login-button">Login</button>
+    </div>
+
+    <div id="message"></div>
+
+    <script>
+        const API_URL = 'http://localhost:3000/api';
+
+
+         document.getElementById('login-button').addEventListener('click', async () => {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            const response = await fetch(`${API_URL}/login`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ username, password })
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                localStorage.setItem('accessToken', data.accessToken);
+                localStorage.setItem('refreshToken', data.refreshToken);
+                document.getElementById('message').textContent = 'Login Successful!';
+            } else {
+                document.getElementById('message').textContent = 'Login Failed!';
+            }
+        });
+
+        async function refreshToken() {
+            const refreshToken = localStorage.getItem('refreshToken');
+            if (!refreshToken) {
+                alert("No refresh token available");
+                return;
+            }
+
+            const response = await fetch(`${API_URL}/refresh-token`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ refreshToken })
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                localStorage.setItem('accessToken', data.accessToken);
+            } else {
+                alert("Session expired. Please log in again.");
+                localStorage.clear();
+                location.reload();
+            }
+        }
+
+        // Example API call with token refresh logic
+        async function fetchData() {
+            let accessToken = localStorage.getItem('accessToken');
+
+            // Check if access token exists
+            if (!accessToken) {
+                alert("You are not logged in");
+                return;
+            }
+
+            const response = await fetch(`${API_URL}/protected`, {
+                headers: {
+                    'Authorization': `Bearer ${accessToken}`
+                }
+            });
+
+            if (response.status === 401) { // If token is expired
+                await refreshToken();
+                accessToken = localStorage.getItem('accessToken');
+                // Retry the API request
+                const retryResponse = await fetch(`${API_URL}/protected`, {
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+                const data = await retryResponse.json();
+                console.log(data);
+            } else {
+                const data = await response.json();
+                console.log(data);
+            }
+        }
+
+        // Call API after login
+        setTimeout(() => {
+            fetchData();
+        }, 2000);
+    </script>
+</body>
+</html>
